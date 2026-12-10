@@ -10,6 +10,38 @@ conda activate scc
 cd /home/hassan/Documents/Hassan/scc-work/wfi-ai-cfi-tm-viewer-react-oem-packets/frontend
 npm run dev
 
+
+->Terminal-3
+```bash
+watch -n 1 "docker exec -it tm-postgres psql -U tm -d tmdb -c \"SELECT count(*) AS total, max(ts) AS latest_packet FROM packets;\""
+```
+This will refresh every second, showing the total count growing and the timestamp of the most recent packet.
+
+to find size of database
+docker exec tm-postgres du -sh /var/lib/postgresql/data
+
+location:
+/var/lib/docker/volumes/wfi-ai-cfi-tm-viewer-react-oem-packets_pgdata/_data
+
+
+->If docker ever crashes due to corrupted network configuration files
+# 1. Make sure Docker is fully stopped
+sudo systemctl stop docker.socket docker.service
+
+# 2. Remove the corrupted network state
+sudo rm -rf /var/lib/docker/network
+
+# 3. Reset the systemd failure counter
+sudo systemctl reset-failed docker.service
+
+# 4. Start Docker
+sudo systemctl start docker
+
+# 5. Verify it's running
+sudo systemctl status docker
+
+
+
 ->New commands
 conda activate scc
 cd /home/hassan/Documents/Hassan/scc-work/wfi-ai-cfi-tm-viewer-react-oem-packets/docs/eth-setup-rel

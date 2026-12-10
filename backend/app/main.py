@@ -10,9 +10,10 @@ setup_logging()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text  # ⭐ NEW
 
 from .config import settings
-from .db.postgres import SessionLocal, init_db
+from .db.postgres import SessionLocal, init_db, engine  # ⭐ import engine
 from .db.redis_client import get_redis
 from .schemas.packet import DecodedPacket
 from .tm_service.ingestion.manager import IngestionManager
@@ -38,9 +39,7 @@ decoder = None
 START_TIME = time.time()
 total_packets = 0
 
-# ---------------------------------------------------------------------- #
-# Packet handler — decode → store → fan-out
-# ---------------------------------------------------------------------- #
+
 async def on_packet(raw: bytes, ts: float) -> None:
     global decoder, total_packets
     log.info("on_packet: got %d bytes", len(raw))
@@ -55,8 +54,8 @@ async def on_packet(raw: bytes, ts: float) -> None:
         log.exception("Failed to decode packet (len=%d)", len(raw))
         return
 
-    total_packets += 1 
-    
+    total_packets += 1
+
     assert manager is not None
 
     try:
@@ -77,9 +76,36 @@ async def on_packet(raw: bytes, ts: float) -> None:
         log.exception("Broadcast failed for apid=0x%X", pkt.apid)
 
 
-# ---------------------------------------------------------------------- #
-# Lifespan — .env is the source of truth for transport
-# ---------------------------------------------------------------------- #
+# ─── NEW: wait for Postgres to actually accept connections ────────────
+async def _wait_for_postgres(max_retries: int = 60, delay: float = 1.0) -> None:
+    """
+    Postgres can be up in Docker but still doing WAL recovery / init.
+    A fresh connection attempt can fail with CannotConnectNowError
+    (SQLSTATE 57P03) during that window.
+
+    Poll SELECT 1 until it succeeds, or raise after max_retries.
+    """
+    log.info("[1/6] Waiting for Postgres to accept connections…")
+    last_exc: Exception | None = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+            log.info("      Postgres is ready (attempt %d/%d).", attempt, max_retries)
+            return
+        except Exception as e:
+            last_exc = e
+            if attempt == 1 or attempt % 5 == 0 or attempt == max_retries:
+                log.warning(
+                    "      Postgres not ready (attempt %d/%d): %s",
+                    attempt, max_retries, e,
+                )
+            await asyncio.sleep(delay)
+    raise RuntimeError(
+        f"Postgres did not become ready after {max_retries} attempts"
+    ) from last_exc
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global manager, decoder
@@ -88,6 +114,7 @@ async def lifespan(app: FastAPI):
 
     # ─── [1/6] DB ───────────────────────────────────────────────────
     log.info("[1/6] Initializing database …")
+    await _wait_for_postgres()    # ⭐ wait BEFORE init_db
     await init_db()
 
     # ─── [2/6] Redis ────────────────────────────────────────────────
@@ -114,36 +141,25 @@ async def lifespan(app: FastAPI):
     manager = IngestionManager(on_packet)
     manager.writer = writer
 
-    # ─── [5/6] Ingestion sources — driven entirely by .env ──────────
+    # ─── [5/6] Ingestion sources ────────────────────────────────────
     log.info("[5/6] Starting ingestion sources (per .env) …")
-
     started: list[str] = []
 
     if settings.serial_enabled:
-        # Serial-only mode. If you need serial+ethernet simultaneously,
-        # remove the `else` below and keep both blocks.
         log.info("[5/6] SERIAL_ENABLED=true → starting SERIAL source")
         log.info("       port=%s baud=%d",
                  settings.serial_port, settings.serial_baud)
-
-        # The serial source must be told which port/baud to open.
-        # Adjust the kwargs to whatever IngestionManager.start_serial expects;
-        # the important thing is that they come from `settings`, not from a
-        # separate JSON config file.
         await manager.start_serial(
             port=settings.serial_port,
             baudrate=settings.serial_baud,
         )
         started.append(f"SERIAL {settings.serial_port}@{settings.serial_baud}")
-
     else:
-        # Ethernet mode — start TCP and UDP, each on its own port.
         log.info("[5/6] SERIAL_ENABLED=false → starting ETHERNET sources")
         log.info("       TCP %s:%d",
                  settings.tm_listen_host, settings.tm_listen_port)
         log.info("       UDP %s:%d",
                  settings.tm_listen_host, settings.tm_udp_port)
-
         await manager.start_ethernet(
             host=settings.tm_listen_host,
             tcp_port=settings.tm_listen_port,

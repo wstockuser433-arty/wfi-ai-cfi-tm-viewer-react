@@ -15,6 +15,8 @@ import asyncio
 import logging
 import os
 from pathlib import Path
+import time  # ⭐ Ensures `time.time()` works
+from datetime import datetime  # if you need datetime
 from typing import Any, Dict
 
 from fastapi import APIRouter, Body, HTTPException
@@ -45,6 +47,15 @@ _MUTABLE_FIELDS = {
 def _effective_config() -> Dict[str, Any]:
     """Merge Settings (config) with SerialStatus (runtime) for display."""
     st = get_serial_status()
+
+    # ⭐ Cross-check: if config says serial, but the file is missing,
+    #    downgrade to error even if status.json says open (race condition)
+    if settings.serial_enabled and st.status == "open":
+        if not os.path.exists(settings.serial_port):
+            st.status = "error"
+            st.last_error = f"Device {settings.serial_port} not present"
+            st.last_error_at = time.time()
+            
     return {
         # ── Configuration (source of truth: .env) ──────────────────────
         "transport": "serial" if settings.serial_enabled else "ethernet",

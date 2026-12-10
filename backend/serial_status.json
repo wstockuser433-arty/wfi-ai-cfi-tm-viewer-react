@@ -1,7 +1,7 @@
 {
-  "baudrate": 115200,
+  "baudrate": null,
   "last_error": null,
   "last_error_at": null,
-  "port": "/dev/ttyUSB0",
-  "status": "open"
+  "port": null,
+  "status": "idle"
 }
