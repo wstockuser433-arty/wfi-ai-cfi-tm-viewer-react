@@ -1,0 +1,156 @@
+unit:
+  id: 0x2A
+  label: "CTPU"
+
+# ============================================================
+# CTPU Uplink / Boot Status TM
+# Source: CTPU firmware, App/Inc/ctpu_tm.h
+# Sub-service: 0x1A (distinguishes from CTPU_TM at 0x19)
+# Payload: 240 bytes (offsets 0..239), fixed packet length 248
+# ============================================================
+
+cards:
+  CTPU_UPLINK_STATUS:
+    label: "CTPU Uplink Status TM"
+    unit_id: 0x2A
+    unit_sub_id: 0x01
+    service: 0x03
+    subservice: 0x1A
+    subsystem: CTPU
+    hw_class: SW
+    fields:
+      # ── Session (offsets 0-19) ────────────────────────────────
+      - name: upload_state
+        offset: 0
+        length: 1
+        type: u8
+        unit: "-"
+        enum: { 0: IDLE, 1: ERASING, 2: UPLOADING, 3: IMAGE_READY, 4: INVALID, 5: ERROR }
+      - name: reason
+        offset: 1
+        length: 1
+        type: u8
+        unit: "-"
+      - name: running_slot
+        offset: 2
+        length: 1
+        type: u8
+        unit: "-"
+        enum: { 0: "Slot A (0x08020000)", 1: "Slot B (0x08120000)" }
+      - name: target_slot
+        offset: 3
+        length: 1
+        type: u8
+        unit: "-"
+        enum: { 0: "Slot A (0x08020000)", 1: "Slot B (0x08120000)" }
+      - { name: running_image_version,   offset: 4,  length: 4, type: u32, unit: "-" }
+      - { name: uploaded_image_version,  offset: 8,  length: 4, type: u32, unit: "-" }
+      - { name: uploaded_image_crc32,    offset: 12, length: 4, type: u32, unit: "-" }
+      - { name: uploaded_image_size,     offset: 16, length: 4, type: u32, unit: bytes }
+
+      # ── Packet statistics (offsets 20-41) ─────────────────────
+      - { name: packets_expected_n,      offset: 20, length: 2, type: u16, unit: cnt }
+      - { name: packets_received,        offset: 22, length: 2, type: u16, unit: cnt }
+      - { name: crc16_errors,            offset: 24, length: 2, type: u16, unit: cnt }
+      - { name: header_errors,           offset: 26, length: 2, type: u16, unit: cnt }
+      - { name: repeats,                 offset: 28, length: 2, type: u16, unit: cnt }
+      - { name: counter_ge_n,            offset: 30, length: 2, type: u16, unit: cnt }
+      - { name: ignored_packets,         offset: 32, length: 2, type: u16, unit: cnt }
+      - { name: flash_write_errors,      offset: 34, length: 2, type: u16, unit: cnt }
+      - { name: lost_packets,            offset: 36, length: 2, type: u16, unit: cnt }
+      - { name: first_missing_packet,    offset: 38, length: 2, type: u16, unit: "-" } # 0xFFFF = none
+      - { name: last_packet_counter,     offset: 40, length: 2, type: u16, unit: "-" }
+
+      # ── Boot report (offsets 42-45) ───────────────────────────
+      - name: boot_report_flags
+        offset: 42
+        length: 1
+        type: u8
+        unit: "-"
+        bits:
+          - { name: boot_flag, bit: 0 }
+          - { name: reserved1, bit: 1 }
+          - { name: reserved2, bit: 2 }
+          - { name: reserved3, bit: 3 }
+          - { name: reserved4, bit: 4 }
+          - { name: reserved5, bit: 5 }
+          - { name: reserved6, bit: 6 }
+          - { name: no_report, bit: 7 }
+      - name: booted_slot
+        offset: 43
+        length: 1
+        type: u8
+        unit: "-"
+        enum: { 0: "Slot A", 1: "Slot B", 255: "No boot report" }
+      - { name: boot_count,              offset: 44, length: 1, type: u8, unit: "-" }
+      - name: reset_cause
+        offset: 45
+        length: 1
+        type: u8
+        unit: "-"
+        bits:
+          - { name: pin_reset,       bit: 0 }
+          - { name: por_reset,       bit: 1 }
+          - { name: software_reset,  bit: 2 }
+          - { name: iwdg_reset,      bit: 3 }
+          - { name: wwdg_reset,      bit: 4 }
+          - { name: low_power_reset, bit: 5 }
+          - { name: option_reset,    bit: 6 }
+          - { name: brownout_reset,  bit: 7 }
+
+      # ── Boot metadata (offsets 46-55) ─────────────────────────
+      - name: active_slot
+        offset: 46
+        length: 1
+        type: u8
+        unit: "-"
+        enum: { 0: "Slot A", 1: "Slot B" }
+      - name: previous_slot
+        offset: 47
+        length: 1
+        type: u8
+        unit: "-"
+        enum: { 0: "Slot A", 1: "Slot B" }
+      - name: metadata_state
+        offset: 48
+        length: 1
+        type: u8
+        unit: "-"
+        enum: { 0: CONFIRMED, 1: TRIAL }
+      - { name: metadata_boot_count,     offset: 49, length: 1, type: u8, unit: cnt }
+      - name: metadata_last_event
+        offset: 50
+        length: 1
+        type: u8
+        unit: "-"
+      - name: metadata_flags
+        offset: 51
+        length: 1
+        type: u8
+        unit: "-"
+        bits:
+          - { name: metadata_found,     bit: 0 }
+          - { name: confirmation_pending, bit: 1 }
+          - { name: image_header_received, bit: 2 }
+          - { name: upload_session_open, bit: 3 }
+      - { name: metadata_record_seq,     offset: 52, length: 4, type: u32, unit: cnt }
+
+      # ── Slot image versions (offsets 56-63) ────────────────────
+      - { name: slot_a_image_version,    offset: 56, length: 4, type: u32, unit: "-" }
+      - { name: slot_b_image_version,    offset: 60, length: 4, type: u32, unit: "-" }
+
+      # ── Input counters (offsets 64-67) ─────────────────────────
+      - { name: uplink_frames_rx,        offset: 64, length: 2, type: u16, unit: cnt }
+      - { name: bench_bad_end_frames,    offset: 66, length: 2, type: u16, unit: cnt }
+
+      # ── Bitmap (offsets 68-75) ─────────────────────────────────
+      - { name: bitmap_page,             offset: 68, length: 1, type: u8, unit: "-" }
+      - { name: bitmap_num_pages,        offset: 69, length: 1, type: u8, unit: "-" }
+      - { name: bitmap_packets_in_page,  offset: 70, length: 2, type: u16, unit: cnt }
+
+      # ── Image check (offsets 72-75) ────────────────────────────
+      - { name: crc32_computed_onboard,  offset: 72, length: 4, type: u32, unit: "-" }
+
+      # ── Packet bitmap (offsets 76-235) ─────────────────────────
+      # 160 bytes of bitmap. Use type bytes to capture the whole blob in one field.
+      - { name: packet_bitmap, offset: 76, length: 160, type: bytes, unit: "-" }
