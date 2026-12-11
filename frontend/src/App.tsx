@@ -8,9 +8,9 @@ import { useTheme } from "./hooks/useTheme";
 import { useSettings } from "./store/settingsStore";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
-import { LivePage } from "./pages/LivePage";
+// import { LivePage } from "./pages/LivePage";
 import { AlarmsPage } from "./pages/AlarmsPage";
-import { TrendsPage } from "./pages/TrendsPage";
+// import { TrendsPage } from "./pages/TrendsPage";
 import { StoragePage } from "./pages/StoragePage";
 import { InspectorPage } from "./pages/InspectorPage";
 // import { PlaybackPage } from "./pages/PlaybackPage";
@@ -71,8 +71,8 @@ export default function App() {
             {page === "alarms"    && <AlarmsPage />}
             {page === "storage"   && <StoragePage />}
             {page === "inspector" && <InspectorPage />}
-            {page === "dashboard" && <LivePage />}
-            {page === "trends"    && <TrendsPage />}
+            {/* {page === "dashboard" && <LivePage />} */}
+            {/* {page === "trends"    && <TrendsPage />} */}
           </ErrorBoundary>
         </main>
         <LogsPopup />

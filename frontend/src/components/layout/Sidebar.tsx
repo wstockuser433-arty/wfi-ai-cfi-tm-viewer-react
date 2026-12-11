@@ -48,8 +48,8 @@ export function Sidebar() {
   { id: "storage",      label: "Storage",      icon: Database },
   { id: "alarms",       label: "Alarms",       icon: Bell },
   { id: "inspector",    label: "Inspector",    icon: Settings2 },
-  { id: "dashboard",    label: "Live",         icon: Radio },
-  { id: "trends",       label: "Trends",       icon: TrendingUp },
+  // { id: "dashboard",    label: "Live",         icon: Radio },
+  // { id: "trends",       label: "Trends",       icon: TrendingUp },
 ];
 
   const savedPackets = bookmarks
